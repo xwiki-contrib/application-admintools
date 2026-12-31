@@ -106,8 +106,9 @@ def Float getMySQLSpaceUsed(table, wiki) {
   }
 }
 
-def getAgeWhereClause(age) {
-  return (new Date() - age + 1).format('yyyy-MM-dd')
+// Return the date (at midnight) before which the items are old enough
+def getMaximumDate(age) {
+  return (new Date() - age + 1).clearTime()
 }
 
 // Return figures about the 2 recycle bins (-1 is for error) 
@@ -116,15 +117,15 @@ def getFigures(wiki, age) {
   if (wiki=="") return result
   xcontext.setDatabase(wiki)
   // Get the doc recycle bin figures
-  def qry = "select count(doc) from XWikiDeletedDocument doc where doc.date &lt; '${getAgeWhereClause(age)}'"
+  def qry = "select count(doc) from XWikiDeletedDocument doc where doc.date &lt; :date"
   try {
-    def rs = services.get("query").hql(qry).execute()
+    def rs = services.get("query").hql(qry).bindValue('date', getMaximumDate(age)).execute()
     result.putAt('docNb', rs.get(0))
   } catch (Exception e) {}
   // Get the attachment recycle bin figures
-  qry = "select count(doc) from DeletedAttachment doc where doc.date &lt; '${getAgeWhereClause(age)}'"
+  qry = "select count(doc) from DeletedAttachment doc where doc.date &lt; :date"
   try {
-    def rs = services.get("query").hql(qry).execute()
+    def rs = services.get("query").hql(qry).bindValue('date', getMaximumDate(age)).execute()
     result.putAt('attNb', rs.get(0))
   } catch (Exception e) {}
   xcontext.setDatabase(xcontext.getOriginalDatabase())
@@ -137,10 +138,10 @@ def emptyDocBin(wiki, age) {
     return "?"
   xcontext.setDatabase(wiki)
   def workWiki = xcontext.getXWiki()
-  def qry = "select doc.fullName from XWikiDeletedDocument doc where doc.date &lt; '${getAgeWhereClause(0)}'"
+  def qry = "select doc.fullName from XWikiDeletedDocument doc where doc.date &lt; :date"
   println '**Deleted documents**'
   try {
-    services.get("query").hql(qry).execute().each() { docName -&gt;
+    services.get("query").hql(qry).bindValue('date', getMaximumDate(0)).execute().each() { docName -&gt;
       workWiki.getDeletedDocuments(docName, '', xcontext.context).each{
         if (it.getDate()&lt;(new Date() - age + 1)) {
           print it.fullName + ' '
